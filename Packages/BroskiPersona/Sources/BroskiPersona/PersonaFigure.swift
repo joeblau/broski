@@ -21,26 +21,38 @@ public enum PersonaFigure: String, CaseIterable, Identifiable, Sendable {
     /// Where this figure sits on the Adam (0) to Eve (1) morph.
     var morph: Double { self == .eve ? 1 : 0 }
 
-    /// Midpoint between crown and sole, in model units below the head origin, at any point
-    /// of the morph.
-    static func center(morph: Double) -> Double { adam.center + (eve.center - adam.center) * morph }
+    /// Shared vertical stage span (Adam's 9.36 height plus headroom for turns and toe perspective).
+    /// Keeping one stage scale across the morph lets Adam (6'0.5") and Eve (5'6.5") stand on the
+    /// same floor at their true relative heights instead of zooming in to hide the difference.
+    static let stageSpan: Double = 9.60
 
-    /// Crown to sole plus headroom, at any point of the morph.
-    static func span(morph: Double) -> Double { adam.span + (eve.span - adam.span) * morph }
+    /// Adam stands eight heads tall in full-body framing. His height sets the shared floor.
+    static let adamHeight = 9.36
+    private static let floorOffset = adamHeight / 2
 
-    /// Midpoint between crown and sole, in model units below the head origin.
-    var center: Double {
+    /// Sole depth below the head origin, in model units, at any point of the morph.
+    static func sole(morph: Double) -> Double { adam.sole + (eve.sole - adam.sole) * morph }
+
+    /// Vertical offset of the head origin above the stage midpoint, in model units, at any point
+    /// of the morph. Anchors every figure's soles to the same floor line.
+    static func center(morph: Double) -> Double { sole(morph: morph) - floorOffset }
+
+    /// Portrait head scale relative to Adam at any point of the morph.
+    static func headScale(morph: Double) -> Double { adam.headScale + (eve.headScale - adam.headScale) * morph }
+
+    /// Sole depth below the head origin, in model units.
+    var sole: Double {
         switch self {
-        case .adam: 3.86    // crown 0.62, sole -8.34
-        case .eve: 3.62     // crown 0.62, sole -7.86 (94% below the neck)
+        case .adam: Self.adamHeight - 0.62
+        case .eve: 8.01     // crown +0.60, sole -8.01 -> 8.61 units (~5'6.5" / 169 cm, 92% height)
         }
     }
 
-    /// Crown to sole plus a little headroom for turns and the perspective of the toes.
-    var span: Double {
+    /// Cranial scale relative to Adam (1.0).
+    var headScale: Double {
         switch self {
-        case .adam: 9.2
-        case .eve: 8.75
+        case .adam: 1.00
+        case .eve: 0.98
         }
     }
 }

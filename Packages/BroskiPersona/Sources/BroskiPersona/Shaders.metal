@@ -260,11 +260,11 @@ fragment float4 figureFragment(HeadOut in [[stage_in]], constant PersonaUniforms
     float3 day = mix(sun, float3(0.994, 0.558, 0.035), smoothstep(0.5, 1.2, down));
     day = mix(day, coral, smoothstep(1.15, 2.9, down));
     day = mix(day, violet, max(smoothstep(2.35, 4.35, down), smoothstep(0.45, 1.28, side)));
-    day = mix(day, mint, smoothstep(4.4, 8.35, down) * 0.9);
+    day = mix(day, mint, smoothstep(4.4, 8.72, down) * 0.9);
     day = mix(day, float3(0.98, 0.91, 0.94), 0.11 * diffuse * diffuse);
     // The pale chin illuminates the throat and fades into the cobalt torso.
     float3 night = mix(float3(0.065, 0.34, 0.98), float3(0.018, 0.17, 0.79),
-                       smoothstep(1.0, 6.8, down));
+                       smoothstep(1.0, 7.2, down));
     night += float3(0.10, 0.18, 0.09) * diffuse * diffuse;
     float throat = exp(-pow((down - 0.52) / 0.80, 2.0) - pow(side / 0.43, 2.0));
     night = mix(night, float3(0.80, 0.90, 1.00), throat * 0.86);
@@ -272,8 +272,15 @@ fragment float4 figureFragment(HeadOut in [[stage_in]], constant PersonaUniforms
 
     // Let the gradient carry the surface, with gentle form shading that follows the head control.
     float3 color = mix(day, night, u.look.z);
-    float shade = mix(0.32, 0.48, u.look.y);
+    float bodyLight = u.framing.x * smoothstep(0.5, 1.2, down);
+    float shade = mix(0.32, 0.48, u.look.y) + 0.08 * bodyLight;
     color *= 1.0 - shade * (1.0 - diffuse);
+
+    // A broad highlight keeps the curved surfaces legible at full-body scale.
+    float sheen = pow(saturate(dot(n, normalize(key + v))), 6.0);
+    float3 highlight = mix(float3(0.058, 0.054, 0.070), float3(0.036, 0.064, 0.082), u.look.z);
+    color += highlight * sheen * bodyLight;
+
     // Portrait framing shows the same figure cropped to the head and upper chest; below the
     // collarbones it melts into the haze of the reference instead of ending at the frame edge.
     float haze = (1.0 - u.framing.x) * smoothstep(1.45, 2.55, down);

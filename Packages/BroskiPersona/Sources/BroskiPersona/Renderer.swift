@@ -54,11 +54,11 @@ struct PersonaLayout {
     /// Head centre in block units (y down).
     static let headY = -0.19
     static let headHeight = 0.42
-    /// The head is drawn 6% larger than Head.usdz against the body: a slightly heroic, friendly
-    /// head-to-shoulder ratio (shoulders about 2 head heights wide).
+    /// Portrait size also defines the common camera scale for both figures.
     static let headProportion = 1.06
-    /// Crown to chin in model units, as drawn.
-    static let headModelHeight = 1.16 * headProportion
+    static let headAssetHeight = 1.16
+    static let headModelHeight = headAssetHeight * headProportion
+    static let adamFullBodyProportion = PersonaFigure.adamHeight / 8 / headAssetHeight
 
     /// `morph` runs from Adam (0) to Eve (1); full-body framing follows the figure's height.
     init(size: CGSize, verticalBias: Double = 0, framing: Double = 0, figureInsets: SIMD2<Double> = .zero,
@@ -69,8 +69,8 @@ struct PersonaLayout {
         let top = max(0.10 * h, figureInsets.x)
         let bottom = max(0.10 * h, figureInsets.y)
         let availableHeight = max(1, h - top - bottom)
-        // A little headroom also accommodates the perspective projection of the toes.
-        let pixelsPerUnit = max(0.1, min(availableHeight / PersonaFigure.span(morph: morph), w * 0.86 / 4.4))
+        // Shared stage span keeps Adam and Eve at one physical scale on the same floor line.
+        let pixelsPerUnit = max(0.1, min(availableHeight / PersonaFigure.stageSpan, w * 0.86 / 4.4))
         let figureUnit = pixelsPerUnit * Self.headModelHeight / Self.headHeight
         unit = portraitUnit + (figureUnit - portraitUnit) * framing
         let portraitCenter = h * (0.5 + verticalBias)
@@ -291,10 +291,13 @@ final class PersonaRenderer: NSObject, MTKViewDelegate {
         let rotation = simd_float4x4(quat)
         let headScale = Float(1 + (tuning.headSize - 1) * zoom)
         let scale = simd_float4x4(diagonal: SIMD4(headScale, headScale, headScale, 1))
-        // Grow the head about where the neck enters the skull, so the join stays put.
+        // Scale the portrait about the neck. As the camera pulls back, ease Adam
+        // to eight heads tall while keeping the crown (+0.56 in Head.usdz) fixed.
         let anchor = SIMD3<Float>(0, -0.45, -0.08)
-        let proportion = Float(PersonaLayout.headProportion)
-        let grow = translation(anchor.x, anchor.y, anchor.z)
+        let reduction = Float((PersonaLayout.headProportion - PersonaLayout.adamFullBodyProportion)
+                              * zoom * (1 - morph))
+        let proportion = Float(PersonaLayout.headProportion * PersonaFigure.headScale(morph: morph)) - reduction
+        let grow = translation(anchor.x, anchor.y + (0.56 - anchor.y) * reduction, anchor.z)
             * simd_float4x4(diagonal: SIMD4(proportion, proportion, proportion, 1))
             * translation(-anchor.x, -anchor.y, -anchor.z)
         let shift = SIMD3<Float>(Float(pose.bodyShift) * 1.5, Float(pose.lift), Float(pose.lean))
